@@ -1,0 +1,9 @@
+.git
+.runtime
+.env
+.env.*
+**/node_modules
+**/dist
+**/.angular
+**/target
+**/__pycache__

@@ -1,0 +1,100 @@
+{
+  "name": "hcc-nextsupport",
+  "services": {
+    "db": {
+      "image": "postgres:16",
+      "environment": {
+        "POSTGRES_DB": "nextsupport",
+        "POSTGRES_USER": "nextsupport",
+        "POSTGRES_PASSWORD": "${NEXTSUPPORT_DB_PASSWORD:?Set database password}"
+      },
+      "volumes": [
+        "data:/var/lib/postgresql/data"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"
+        ],
+        "interval": "5s",
+        "timeout": "5s",
+        "retries": 20
+      },
+      "restart": "unless-stopped"
+    },
+    "api": {
+      "build": {
+        "context": ".",
+        "dockerfile": "Dockerfile"
+      },
+      "image": "hcc/nextsupport:local",
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy"
+        }
+      },
+      "environment": {
+        "NEXTSUPPORT_DATABASE_URL": "postgresql://nextsupport:${NEXTSUPPORT_DB_PASSWORD:?Set database password}@db:5432/nextsupport",
+        "NEXTSUPPORT_ISSUER_URI": "${NEXTID_ISSUER:?Set issuer}",
+        "NEXTSUPPORT_INTERNAL_ISSUER_URI": "${NEXTID_INTERNAL_URL:?Set identity URL}/realms/${NEXTID_REALM:?Set realm}",
+        "NEXTSUPPORT_AUTH_DISABLED": "false"
+      },
+      "ports": [
+        "127.0.0.1:${API_PORT:-8195}:8097"
+      ],
+      "extra_hosts": [
+        "host.docker.internal:host-gateway"
+      ],
+      "restart": "unless-stopped",
+      "networks": {
+        "default": null,
+        "ingress": {
+          "aliases": [
+            "hcc-nextsupport-api"
+          ]
+        }
+      }
+    },
+    "ui": {
+      "build": {
+        "context": "${NEXTLIFE_SOURCE:-../nextlife}",
+        "dockerfile": "Dockerfile"
+      },
+      "image": "hcc/nextsupport-ui:local",
+      "ports": [
+        "127.0.0.1:${UI_PORT:-8194}:80"
+      ],
+      "volumes": [
+        "${RUNTIME_CONFIG:?Set RUNTIME_CONFIG to the institution runtime JSON}:/usr/share/nginx/html/assets/runtime-config.json:ro",
+        "${BRANDING_ROOT:?Set institution branding root}/logos:/usr/share/nginx/html/assets/logos:ro",
+        "${BRANDING_ROOT:?Set institution branding root}/videos:/usr/share/nginx/html/assets/videos:ro"
+      ],
+      "extra_hosts": [
+        "host.docker.internal:host-gateway"
+      ],
+      "restart": "unless-stopped",
+      "networks": {
+        "default": null,
+        "ingress": {
+          "aliases": [
+            "hcc-nextsupport-ui"
+          ]
+        }
+      },
+      "environment": {
+        "NEXTROLE_API_URL": "http://hcc-nextrole-api:8096",
+        "NEXTLOG_API_URL": "http://hcc-nextlog-api:8095",
+        "NEXTSUPPORT_API_URL": "http://hcc-nextsupport-api:8097"
+      }
+    }
+  },
+  "volumes": {
+    "data": null
+  },
+  "networks": {
+    "ingress": {
+      "external": true,
+      "name": "${HCC_INGRESS_NETWORK:-hcc-harran-ingress}"
+    }
+  }
+}
