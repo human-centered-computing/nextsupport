@@ -1,0 +1,8 @@
+{
+  "productRepository": "human-centered-computing/nextsupport",
+  "migratedFrom": "human-centered-computing/nextlife-framework/NextSupport/service",
+  "frameworkRevision": "c28ee52c87dde98f5c5bc058f7c0010ab584fba4",
+  "historicalOrigin": "User-owned NETXLIFE working copies; see Framework migration-provenance.json",
+  "classification": "Original product code; no new license grant for independently originated code",
+  "sourceOwner": "Independent product repository; Framework retains specifications only"
+}
