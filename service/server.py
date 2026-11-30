@@ -75,6 +75,26 @@ SERVICES = [
     "NextAI",
     "Other",
 ]
+# Product-neutral seed contract: institution definitions are supplied by NextConfig.
+SEED = {
+    "categories": [{"code": code, "name": code.replace("_", " ").title(), "active": True} for code in CATEGORIES],
+    "services": [{"code": code, "name": code, "active": True} for code in SERVICES],
+    "teams": [{"code": code, "name": name} for code, name in [
+        ("IT_SUPPORT", "Bilgi Islem Destek"), ("SOFTWARE", "Yazilim Ekibi"), ("SECURITY", "Bilgi Guvenligi")
+    ]],
+}
+if os.getenv("NEXTSUPPORT_SEED_CONFIG"):
+    with open(os.environ["NEXTSUPPORT_SEED_CONFIG"], encoding="utf-8") as source:
+        SEED = json.load(source)
+    for kind in ["categories", "services", "teams"]:
+        rows = SEED[kind]
+        if not rows or len({row["code"] for row in rows}) != len(rows):
+            raise ValueError("Institution seed codes must be nonempty and unique: " + kind)
+        if any(not row.get("code") or not row.get("name") for row in rows):
+            raise ValueError("Institution seed requires code and name: " + kind)
+    CATEGORIES = [row["code"] for row in SEED["categories"]]
+    SERVICES = [row["code"] for row in SEED["services"]]
+
 STATUSES = {
     "NEW",
     "TRIAGE",
@@ -258,25 +278,21 @@ def init_db():
                 CREATE INDEX IF NOT EXISTS idx_support_ticket_assignee ON support_ticket(assigned_username);
                 """
             )
-            for code in CATEGORIES:
+            # Insert missing definitions only; preserve subsequent operator edits.
+            for row in SEED["categories"]:
                 cur.execute(
-                    "INSERT INTO support_ticket_category(code, name) VALUES (%s, %s) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, active = true",
-                    (code, code.replace("_", " ").title()),
+                    "INSERT INTO support_ticket_category(code, name, active) VALUES (%s, %s, %s) ON CONFLICT (code) DO NOTHING",
+                    (row["code"], row["name"], row.get("active", True)),
                 )
-            for code in SERVICES:
+            for row in SEED["services"]:
                 cur.execute(
-                    "INSERT INTO support_ticket_service(code, name) VALUES (%s, %s) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, active = true",
-                    (code, code),
+                    "INSERT INTO support_ticket_service(code, name, active) VALUES (%s, %s, %s) ON CONFLICT (code) DO NOTHING",
+                    (row["code"], row["name"], row.get("active", True)),
                 )
-            teams = [
-                ("IT_SUPPORT", "Bilgi Islem Destek"),
-                ("SOFTWARE", "Yazilim Ekibi"),
-                ("SECURITY", "Bilgi Guvenligi"),
-            ]
-            for code, name in teams:
+            for row in SEED["teams"]:
                 cur.execute(
-                    "INSERT INTO support_team(code, name) VALUES (%s, %s) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name",
-                    (code, name),
+                    "INSERT INTO support_team(code, name) VALUES (%s, %s) ON CONFLICT (code) DO NOTHING",
+                    (row["code"], row["name"]),
                 )
 
 
