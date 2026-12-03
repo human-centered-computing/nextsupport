@@ -17,7 +17,7 @@ def publish_once():
         with conn.cursor() as cur:
             cur.execute("""SELECT id,payload FROM support_outbox_event
                            WHERE event_type='NEXTNOTIFY_EVENT' AND status='NEW'
-                           ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 20""")
+                           ORDER BY created_at LIMIT 20 FOR UPDATE SKIP LOCKED""")
             for row in cur.fetchall():
                 request = Request(os.environ['NEXTNOTIFY_API_URL'].rstrip('/') + '/api/nextnotify/events',
                                   data=json.dumps(row['payload']).encode(),
