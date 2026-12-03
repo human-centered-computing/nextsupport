@@ -1,3 +1,4 @@
+from notify_bridge import receipt as notify_receipt, enqueue as enqueue_notify
 import json
 import os
 import re
@@ -338,6 +339,7 @@ def authenticate(headers):
         "displayName": token.get("name") or username,
         "email": token.get("email"),
         "roles": roles_from_token(token),
+        "tenant_id": token.get("tenant_id"),
     }
 
 
@@ -556,6 +558,7 @@ def patch_ticket(user, ticket_no, payload):
             add_audit(cur, ticket["id"], "TICKET_UPDATED", user["username"], allowed)
             if allowed.get("priority") in {"P1_CRITICAL", "P2_HIGH"}:
                 add_outbox(cur, "NEXTSUPPORT_PRIORITY_ALERT", updated, {"priority": allowed["priority"], "title": updated["title"]})
+            enqueue_notify(cur, updated, user.get("tenant_id"))
             return ticket_public(updated)
 
 
@@ -581,6 +584,8 @@ def add_comment(user, ticket_no, payload):
             )
             comment = cur.fetchone()
             add_audit(cur, ticket["id"], "COMMENT_ADDED", user["username"], {"internal": internal})
+            if not internal:
+                enqueue_notify(cur, ticket, user.get("tenant_id"))
             return comment
 
 
@@ -616,6 +621,7 @@ def assign_ticket(user, ticket_no, payload):
             )
             add_audit(cur, ticket["id"], "TICKET_ASSIGNED", user["username"], {"teamCode": team_code, "assignedUsername": assigned_username})
             add_outbox(cur, "NEXTSUPPORT_ASSIGNMENT_CHANGED", updated, {"assignedUsername": assigned_username, "teamCode": team_code})
+            enqueue_notify(cur, updated, user.get("tenant_id"))
             return ticket_public(updated)
 
 
@@ -760,7 +766,11 @@ class Handler(BaseHTTPRequestHandler):
         elif re.fullmatch(r"/api/nextsupport/tickets/[^/]+", path):
             ticket_no = path.rsplit("/", 1)[1]
             if self.command == "GET":
-                self.send_json(200, ticket_detail(user, ticket_no))
+                detail = ticket_detail(user, ticket_no)
+                confirmation = notify_receipt(user, ticket_no, query.get("notification", [None])[0])
+                if confirmation:
+                    detail["notificationReceipt"] = confirmation
+                self.send_json(200, detail)
             elif self.command == "PATCH":
                 self.send_json(200, patch_ticket(user, ticket_no, body))
             else:
