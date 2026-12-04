@@ -1,0 +1,11 @@
+# Optional NextNotify source integration
+
+This bridge keeps support records authoritative in NextSupport. It is off unless `NEXTNOTIFY_ENABLED=true`. Status/priority updates, assignments and public comments enqueue a generic event in the same PostgreSQL transaction as the source change. Internal notes never notify requesters. The existing outbox schema is reused. `notify_worker.py` consumes only `NEXTNOTIFY_EVENT`, uses client credentials, retains failed events and safely replays accepted events after a transaction rollback.
+
+Set in institution NextConfig: `NEXTSUPPORT_TENANT_ID`, `NEXTNOTIFY_SUPPORT_RECEIPT_KEY` (>=32 random characters, shared only with NextNotify), `NEXTNOTIFY_TOKEN_URL`, `NEXTNOTIFY_CLIENT_ID=nextsupport-notify-producer`, `NEXTNOTIFY_CLIENT_SECRET`, `NEXTNOTIFY_API_URL`. Run `python service/notify_worker.py` as a separate process/container using the existing NextSupport image. The token issuer must map audience `nextnotify`, realm role `nextnotify.produce`, client `azp` and the configured signed `tenant_id`. This existing support deployment remains single-institution; no new multitenant support store is claimed.
+
+GET `/api/nextsupport/tickets/{ticketNo}?notification={id}` first performs the existing ticket authorization/load. Only after success, and with a configured key and matching tenant, it returns an optional `notificationReceipt` bound to subject, institution, source, exact ticket, notification and a two-minute expiry. The shell submits that receipt to NextNotify only after rendering the loaded ticket. A denied/missing source never receives a receipt. Opening never changes ticket status.
+
+Notifications contain no ticket title, description or internal note. Add NextNotify to the institution support service catalog if needed; the notification-center evaluation link uses the existing support form, without a second feedback store or a validated survey claim.
+
+Rollback: stop the worker, disable the bridge, restore the prior image. Keep NEW outbox records for replay and preserve all source data. No schema migration required. Python syntax was checked locally; PostgreSQL-backed integration and actual NextID/service credentials must be verified in the deployment environment before release.

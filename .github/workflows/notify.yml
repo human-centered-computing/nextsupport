@@ -1,0 +1,32 @@
+name: NextNotify source integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nextsupport_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: synthetic-test-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEXTSUPPORT_NOTIFY_TEST_DB: '1'
+      NEXTSUPPORT_DATABASE_URL: postgresql://test:synthetic-test-only@localhost:5432/nextsupport_test
+      NEXTSUPPORT_ISSUER_URI: https://nextid.invalid/realms/test
+      NEXTSUPPORT_TENANT_ID: harran.edu.tr
+      NEXTNOTIFY_ENABLED: 'true'
+      NEXTNOTIFY_SUPPORT_RECEIPT_KEY: synthetic-test-only-key-never-use-in-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r service/requirements.txt
+      - run: python -m unittest discover -s test -v
+      - run: docker build -t nextsupport-notify-test .
+      - run: docker run --rm --entrypoint python nextsupport-notify-test -c "import notify_bridge; import importlib.util; assert importlib.util.find_spec('notify_worker')"
