@@ -25,7 +25,9 @@ const assert = require('node:assert/strict');
   }
   await page.goto('http://localhost:18294/nextsupport?help=new');
   await page.getByRole('heading',{name:'Yapay zekâ teknik desteği'}).waitFor();
-  assert.equal(await page.locator('#support-module').inputValue(),'nextnotify');
+  assert.equal(await page.locator('#support-module').inputValue(),'');
+  await page.locator('#support-module option[value="nextnotify"]').waitFor({state:'attached'});
+  await page.locator('#support-module').selectOption('nextnotify');
   console.log('PASS homepage entry has same NextNotify pilot context');
   await page.goto('http://localhost:18294/nextsupport/nextnotify');
   const help = page.locator('.support-actions a').first();

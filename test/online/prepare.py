@@ -22,3 +22,17 @@ registry={'providers':{'local':{'name':'Local Qwen','type':'LOCAL','enabled':Tru
 (root/'routes.json').write_text(json.dumps({'local-llm':{'name':'Qwen3 8B · Local','modelId':'qwen3-8b-local','connectionId':'local-qwen-llamacpp'}}))
 (root/'runtime.json').write_text(json.dumps({'appName':'NextSupport synthetic pilot','production':True,'apiBaseUrl':'/api','auth':{'url':'http://localhost:18280','realm':'nextsupport-pilot','clientId':'nextlife-web'},'features':{'localUser':False,'globalSearch':False,'nextRoleMock':False}}))
 print('Synthetic fixtures prepared')
+
+# Synthetic test-only stand-in for the existing production support-ai profile.
+# Never import this fixture into the institution realm/registry.
+state = root / 'nextai-data'
+state.mkdir(exist_ok=True)
+state.chmod(0o777)  # Synthetic Docker fixture; permits the image's unprivileged UID.
+(state/'registry.json').write_text((root/'registry.json').read_text())
+(state/'workspace-registry.json').unlink(missing_ok=True)
+(state/'workspace-registry.json').write_text(json.dumps({
+    'agents': {'support-ai': {'name':'Synthetic support-ai fixture',
+        'instructions':"Use only the provided documentation. Answer in the user's language, cite the provided sources, and explicitly state when evidence is missing. Do not execute actions.",
+        'routeId':'local-llm','dataClassification':'PUBLIC','maxOutputTokens':600,'enabled':True}},
+    'settings': {'generationEnabled':True,'externalEnabled':False,'maxInputCharacters':16000,'maxOutputTokens':8192,'localMaskingEnabled':False},
+    'usage': {'requests':0,'successes':0,'failures':0,'latencyMs':0,'inputCharacters':0,'outputCharacters':0,'since':'2026-12-05T00:00:00Z','recent':[]}}))

@@ -18,9 +18,8 @@ services:
       NEXTAI_REGISTRY_PATH: /data/registry.json
       NEXTAI_ROUTES_PATH: /etc/nextai/routes.json
       NEXTAI_LOCAL_ENDPOINTS: http://host.docker.internal:8210/v1/chat/completions
-    volumes: ['./.runtime/registry.json:/data/registry.json:ro', './.runtime/routes.json:/etc/nextai/routes.json:ro']
+    volumes: ['./.runtime/nextai-data:/data', './.runtime/routes.json:/etc/nextai/routes.json:ro']
     extra_hosts: ['host.docker.internal:host-gateway']
-    tmpfs: [/data]
   java:
     image: hcc/nextsupport:java25-pilot
     environment:

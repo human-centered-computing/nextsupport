@@ -14,6 +14,14 @@ Independent support-ticket service and module interface migrated from the user-o
 
 Institution-specific runtime files and secrets are supplied by NextConfig under `harran.edu.tr/NextSupport`. Local PKCE/SSO/API checks passed on 30 November 2026. Source provenance is recorded in `../migration-provenance.json`. This is a local preparation, not a production release.
 
+## Online support — current implementation
+
+The existing NextSupport now provides a Java 25 LTS / Spring Boot 4.2 online API with the Angular 22 interface supplied by NextDesign. `/nextsupport?help=new` opens AI support; module/footer entry points pass `module=<id>` automatically. All 49 current modules are scoped by NextID institution and module permissions. Existing versioned guide snapshots cover 27 modules; the other modules explicitly report insufficient evidence without inference.
+
+Generation uses the existing NextAI `support-ai` agent with a per-request CONFIDENTIAL minimum. Sources are pinned and cited; approved excerpts remain readable when the model is unavailable. No automatic ticket creation or raw-chat reporting/training store is added. The Python API, notification worker, PostgreSQL and historical records remain in place.
+
+See [implementation and acceptance](docs/JAVA-ONLINE-SUPPORT-PILOT.md) and [Harran integration evidence](https://github.com/human-centered-computing/nextconfig/blob/main/harran.edu.tr/NextSupport/deployment/ONLINE-SUPPORT.md). The legacy build instructions below remain for continuity.
+
 ## Build and Docker run
 
 ```bash
