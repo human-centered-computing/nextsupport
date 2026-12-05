@@ -2,7 +2,7 @@ FROM maven:3.10.2-eclipse-temurin-25-noble@sha256:683ef25a79a554853a86074418a2c9
 WORKDIR /build
 COPY java-support/ ./
 RUN mvn -B verify
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b664fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
 WORKDIR /app
 COPY --from=build /build/target/nextsupport-java-0.1.0-SNAPSHOT.jar /app/nextsupport.jar
 USER 10001:10001

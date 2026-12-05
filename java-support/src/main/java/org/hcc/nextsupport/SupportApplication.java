@@ -15,8 +15,9 @@ public class SupportApplication {
         return http.csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(s -> s.sessionCreationPolicy(
                 org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a -> a.requestMatchers("/actuator/health").permitAll()
-                .anyRequest().authenticated())
+            .authorizeHttpRequests(a -> a.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers("/api/nextsupport/online/**").authenticated().anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> {})).build();
     }
 }

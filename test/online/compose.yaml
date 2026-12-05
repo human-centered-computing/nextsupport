@@ -1,0 +1,40 @@
+name: nextsupport-online-pilot
+services:
+  identity:
+    image: nextid:harran-local
+    command: [start-dev, --import-realm]
+    environment:
+      KC_HOSTNAME: http://localhost:18280
+      KC_HTTP_ENABLED: 'true'
+    ports: ['127.0.0.1:18280:8080']
+    volumes: ['./.runtime/realm.json:/opt/keycloak/data/import/pilot.json:ro']
+    tmpfs: [/opt/keycloak/data/h2]
+  nextai:
+    image: hcc/nextai:harran-local
+    environment:
+      ISSUER_URI: http://localhost:18280/realms/nextsupport-pilot
+      JWKS_URI: http://identity:8080/realms/nextsupport-pilot/protocol/openid-connect/certs
+      INSTITUTION_ID: 11111111-1111-4111-8111-111111111111
+      NEXTAI_REGISTRY_PATH: /data/registry.json
+      NEXTAI_ROUTES_PATH: /etc/nextai/routes.json
+      NEXTAI_LOCAL_ENDPOINTS: http://host.docker.internal:8210/v1/chat/completions
+    volumes: ['./.runtime/registry.json:/data/registry.json:ro', './.runtime/routes.json:/etc/nextai/routes.json:ro']
+    extra_hosts: ['host.docker.internal:host-gateway']
+    tmpfs: [/data]
+  java:
+    image: hcc/nextsupport:java25-pilot
+    environment:
+      NEXTSUPPORT_ISSUER_URI: http://localhost:18280/realms/nextsupport-pilot
+      NEXTSUPPORT_JWKS_URI: http://identity:8080/realms/nextsupport-pilot/protocol/openid-connect/certs
+      NEXTSUPPORT_INSTITUTION_ID: 11111111-1111-4111-8111-111111111111
+      NEXTSUPPORT_NEXTAI_URL: http://nextai:8107
+    read_only: true
+    tmpfs: [/tmp]
+  ui:
+    image: hcc/nextsupport-ui:pilot
+    environment:
+      NEXTSUPPORT_ONLINE_API_URL: http://java:8197
+      NEXTSUPPORT_API_URL: http://host.docker.internal:8195
+    ports: ['127.0.0.1:18294:80']
+    volumes: ['./.runtime/runtime.json:/usr/share/nginx/html/assets/runtime-config.json:ro']
+    extra_hosts: ['host.docker.internal:host-gateway']
