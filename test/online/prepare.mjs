@@ -1,0 +1,23 @@
+import {mkdirSync,writeFileSync,readFileSync,unlinkSync,existsSync,chmodSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {join,dirname} from 'node:path';
+const root=join(dirname(fileURLToPath(import.meta.url)),'.runtime');mkdirSync(root,{recursive:true});
+const tenant='11111111-1111-4111-8111-111111111111';
+const roles=['nextsupport.view','nextnotify.view','nextai.view','nextai.create'];
+const claim=scope=>({name:'institution',protocol:'openid-connect',protocolMapper:'oidc-hardcoded-claim-mapper',config:{'claim.name':'institution_id','claim.value':scope,'jsonType.label':'String','access.token.claim':'true','id.token.claim':'true'}});
+const audiences=['nextsupport-api','nextai-api'].map(a=>({name:a,protocol:'openid-connect',protocolMapper:'oidc-audience-mapper',config:{'included.custom.audience':a,'access.token.claim':'true'}}));
+const cases=[['allowed',roles,tenant,audiences],['wrong-tenant',roles,'22222222-2222-4222-8222-222222222222',audiences],['no-module',['nextsupport.view','nextai.create'],tenant,audiences],['wrong-audience',roles,tenant,[]]];
+const clients=cases.map(([clientId,,scope,aud])=>({clientId,secret:'synthetic-pilot-only',enabled:true,serviceAccountsEnabled:true,protocol:'openid-connect',protocolMappers:[...aud,claim(scope)]}));
+const users=cases.map(([id,grants])=>({username:'service-account-'+id,enabled:true,serviceAccountClientId:id,realmRoles:grants}));
+clients.push({clientId:'nextlife-web',publicClient:true,standardFlowEnabled:true,redirectUris:['http://localhost:18294/*'],webOrigins:['http://localhost:18294'],protocolMappers:[...audiences,claim(tenant)]});
+users.push({username:'pilot',enabled:true,emailVerified:true,firstName:'Synthetic',lastName:'Pilot',email:'pilot@example.invalid',credentials:[{type:'password',value:'synthetic-pilot-only',temporary:false}],realmRoles:roles});
+const write=(file,value)=>writeFileSync(join(root,file),JSON.stringify(value,null,2)+'\n');
+write('realm.json',{realm:'nextsupport-pilot',enabled:true,registrationAllowed:false,roles:{realm:roles.map(name=>({name}))},clients,users});
+write('runtime.json',{appName:'NextSupport synthetic test',production:true,apiBaseUrl:'/api',auth:{url:'http://localhost:18280',realm:'nextsupport-pilot',clientId:'nextlife-web'},features:{localUser:false,globalSearch:false,nextRoleMock:false}});
+write('routes.json',{'local-llm':{name:'Local Qwen',modelId:'qwen3-8b-local',connectionId:'local-qwen-llamacpp'}});
+const state=join(root,'nextai-data');mkdirSync(state,{recursive:true});chmodSync(state,0o777);
+writeFileSync(join(state,'registry.json'),JSON.stringify({providers:{local:{name:'Local Qwen',type:'LOCAL',enabled:true}},models:{'qwen3-8b-local':{name:'Qwen3 8B',providerId:'local',remoteId:'Qwen3-8B-Q4_K_M.gguf',enabled:true}},connections:{'local-qwen-llamacpp':{name:'Existing local Qwen',providerId:'local',type:'LOCAL',endpoint:'http://host.docker.internal:8210/v1/chat/completions',enabled:true,approved:true}}}));
+const workspace=join(state,'workspace-registry.json');if(existsSync(workspace))unlinkSync(workspace);
+// This synthetic stand-in is isolated test data; never deploy it to the institution registry.
+writeFileSync(workspace,JSON.stringify({agents:{'support-ai':{name:'Synthetic support-ai fixture',instructions:"Use only provided documentation, cite the supplied sources and state missing evidence. Do not execute actions.",routeId:'local-llm',dataClassification:'PUBLIC',maxOutputTokens:600,enabled:true}},settings:{generationEnabled:true,externalEnabled:false,maxInputCharacters:16000,maxOutputTokens:8192,localMaskingEnabled:false},usage:{requests:0,successes:0,failures:0,latencyMs:0,inputCharacters:0,outputCharacters:0,since:'2026-12-05T00:00:00Z',recent:[]}}));
+console.log('Synthetic Java-only test fixtures prepared');

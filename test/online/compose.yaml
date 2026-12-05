@@ -21,7 +21,7 @@ services:
     volumes: ['./.runtime/nextai-data:/data', './.runtime/routes.json:/etc/nextai/routes.json:ro']
     extra_hosts: ['host.docker.internal:host-gateway']
   java:
-    image: hcc/nextsupport:java25-pilot
+    image: ${NEXTSUPPORT_TEST_IMAGE:-hcc/nextsupport:java-only-candidate}
     environment:
       NEXTSUPPORT_ISSUER_URI: http://localhost:18280/realms/nextsupport-pilot
       NEXTSUPPORT_JWKS_URI: http://identity:8080/realms/nextsupport-pilot/protocol/openid-connect/certs
@@ -30,10 +30,9 @@ services:
     read_only: true
     tmpfs: [/tmp]
   ui:
-    image: hcc/nextsupport-ui:pilot
+    image: ${NEXTDESIGN_TEST_IMAGE:-hcc/nextsupport-ui:java-only-candidate}
     environment:
-      NEXTSUPPORT_ONLINE_API_URL: http://java:8197
-      NEXTSUPPORT_API_URL: http://host.docker.internal:8195
+      NEXTSUPPORT_API_URL: http://java:8197
     ports: ['127.0.0.1:18294:80']
     volumes: ['./.runtime/runtime.json:/usr/share/nginx/html/assets/runtime-config.json:ro']
     extra_hosts: ['host.docker.internal:host-gateway']

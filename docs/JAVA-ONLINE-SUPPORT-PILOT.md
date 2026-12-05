@@ -1,8 +1,10 @@
-# NextSupport Java online support pilot
+# NextSupport transition history
+
+> Current runtime: [Java-only NextSupport](JAVA-ONLY.md). The owner subsequently authorized retirement of the Python/ticket store. Earlier checkpoints below are historical; do not use them to provision retired services.
 
 This additive review candidate targets the existing NextSupport module in the same repository. It is not a production switch. Existing Python startup, PostgreSQL, volumes and ticket history are unchanged.
 
-- Backend: `mvn -f java-support/pom.xml test`. Java bytecode release target 25; `Dockerfile.java` uses Java 25 build and runtime images. For an authorized isolated build: `docker build -f Dockerfile.java -t nextsupport-java-pilot .`.
+- Backend: `mvn -f java-support/pom.xml test`. Java bytecode release target 25; `Dockerfile` uses Java 25 build and runtime images. For an authorized isolated build: `docker build -f Dockerfile -t nextsupport-java-pilot .`.
 - Browser candidate: `/nextsupport?help=new&module=nextnotify` in the companion NextDesign branch. The legacy ticket entry continues to work. Configure an isolated frontend/proxy to route only `/api/nextsupport/online/` to the Java candidate on port 8197. Do not replace the existing location for other APIs. Use the platform's normal validated TLS and authenticated transport; no production proxy was edited.
 - Configure `NEXTSUPPORT_ISSUER_URI`, `NEXTSUPPORT_JWKS_URI`, `NEXTSUPPORT_INSTITUTION_ID`, and `NEXTSUPPORT_AUDIENCE` (default `nextsupport-api`). Use `NEXTSUPPORT_NEXTAI_URL` only for the trusted private NextAI origin. If omitted, the authorized guide view is still available and chat returns 503.
 - The candidate requires a signed tenant claim and the realm roles `nextsupport.view` and `nextnotify.view` for this pilot. The caller token also needs the audience and create permission enforced by NextAI for generation. Confirm scoped client/audience setup in an isolated institution profile before the browser canary. Never copy service credentials into frontend configuration.

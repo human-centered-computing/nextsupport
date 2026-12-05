@@ -1,46 +1,20 @@
 {
   "name": "hcc-nextsupport",
   "services": {
-    "db": {
-      "image": "postgres:16",
-      "environment": {
-        "POSTGRES_DB": "nextsupport",
-        "POSTGRES_USER": "nextsupport",
-        "POSTGRES_PASSWORD": "${NEXTSUPPORT_DB_PASSWORD:?Set database password}"
-      },
-      "volumes": [
-        "data:/var/lib/postgresql/data"
-      ],
-      "healthcheck": {
-        "test": [
-          "CMD-SHELL",
-          "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"
-        ],
-        "interval": "5s",
-        "timeout": "5s",
-        "retries": 20
-      },
-      "restart": "unless-stopped"
-    },
     "api": {
       "build": {
         "context": ".",
         "dockerfile": "Dockerfile"
       },
       "image": "hcc/nextsupport:local",
-      "depends_on": {
-        "db": {
-          "condition": "service_healthy"
-        }
-      },
       "environment": {
-        "NEXTSUPPORT_DATABASE_URL": "postgresql://nextsupport:${NEXTSUPPORT_DB_PASSWORD:?Set database password}@db:5432/nextsupport",
         "NEXTSUPPORT_ISSUER_URI": "${NEXTID_ISSUER:?Set issuer}",
-        "NEXTSUPPORT_INTERNAL_ISSUER_URI": "${NEXTID_INTERNAL_URL:?Set identity URL}/realms/${NEXTID_REALM:?Set realm}",
-        "NEXTSUPPORT_AUTH_DISABLED": "false"
+        "NEXTSUPPORT_JWKS_URI": "${NEXTSUPPORT_JWKS_URI:?Set JWKS URI}",
+        "NEXTSUPPORT_INSTITUTION_ID": "${NEXTSUPPORT_INSTITUTION_ID:?Set institution UUID}",
+        "NEXTSUPPORT_NEXTAI_URL": "${NEXTSUPPORT_NEXTAI_URL:-}"
       },
       "ports": [
-        "127.0.0.1:${API_PORT:-8195}:8097"
+        "127.0.0.1:${API_PORT:-8195}:8197"
       ],
       "extra_hosts": [
         "host.docker.internal:host-gateway"
@@ -50,14 +24,19 @@
         "default": null,
         "ingress": {
           "aliases": [
-            "hcc-nextsupport-api"
+            "hcc-nextsupport-api",
+            "hcc-nextsupport-java"
           ]
         }
-      }
+      },
+      "read_only": true,
+      "tmpfs": [
+        "/tmp"
+      ]
     },
     "ui": {
       "build": {
-        "context": "${NEXTLIFE_SOURCE:-../nextlife}",
+        "context": "${NEXTDESIGN_SOURCE:-../nextdesign}",
         "dockerfile": "Dockerfile"
       },
       "image": "hcc/nextsupport-ui:local",
@@ -84,12 +63,9 @@
       "environment": {
         "NEXTROLE_API_URL": "http://hcc-nextrole-api:8096",
         "NEXTLOG_API_URL": "http://hcc-nextlog-api:8095",
-        "NEXTSUPPORT_API_URL": "http://hcc-nextsupport-api:8097"
+        "NEXTSUPPORT_API_URL": "http://hcc-nextsupport-api:8197"
       }
     }
-  },
-  "volumes": {
-    "data": null
   },
   "networks": {
     "ingress": {

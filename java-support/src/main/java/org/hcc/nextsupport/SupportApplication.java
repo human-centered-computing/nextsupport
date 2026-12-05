@@ -16,8 +16,8 @@ public class SupportApplication {
             .sessionManagement(s -> s.sessionCreationPolicy(
                 org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                .requestMatchers("/actuator/health").permitAll()
-                .requestMatchers("/api/nextsupport/online/**").authenticated().anyRequest().denyAll())
+                .requestMatchers("/actuator/health", "/api/nextsupport/health").permitAll()
+                .requestMatchers("/api/nextsupport/**").authenticated().anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> {})).build();
     }
 }

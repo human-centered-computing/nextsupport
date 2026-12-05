@@ -1751,34 +1751,9 @@
     "name": "NextSupport",
     "guides": [
       {
-        "title": "NextSupport — NextSupport",
-        "url": "https://github.com/human-centered-computing/nextsupport/blob/733b1660d773fb8a5835ad20004a58245db7433d/README.md#nextsupport",
-        "excerpt": "[English](README.md) · [Deutsch](README.de.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md)\n\n> Product source and Docker packaging now live in this repository. Harran deployment configuration is loaded from NextConfig; Framework owns the specification. Local domain validation is recorded in the deployment runbook.\n>\n> [Source specification](https://github.com/human-centered-computing/nextlife-framework/blob/main/NextSupport/README.md)\n\n- **Independent product repository:** [NextSupport](https://github.com/human-centered-computing/nextsupport)\n\nProduct source and Docker packaging now live in this repository. Harran deployment configuration is loaded from NextConfig; Framework owns the specification. Local domain validation is recorded in the deployment runbook.\n\nIndependent support-ticket service and module interface migrated from the user-owned NextLife working copy. `service/` contains the Python API; `compose.yaml` supplies its own PostgreSQL, API and UI. Authentication stays enabled and uses shared NextID. NextLog and the portal are not startup dependencies.\n\nInstitution-specific runtime files and secrets are supplied by NextConfig under `harran.edu.tr/NextSupport`. Local PKCE/SSO/API checks passed on 30 November 2026. Source provenance is recorded in `../migration-provenance.json`. This is a local preparation, not a production release."
-      },
-      {
-        "title": "NextSupport — Build and Docker run",
-        "url": "https://github.com/human-centered-computing/nextsupport/blob/733b1660d773fb8a5835ad20004a58245db7433d/README.md#build-and-docker-run",
-        "excerpt": "```bash\ndocker build -t hcc/nextsupport:local ."
-      },
-      {
-        "title": "NextSupport — Institution configuration and one-command startup:",
-        "url": "https://github.com/human-centered-computing/nextsupport/blob/733b1660d773fb8a5835ad20004a58245db7433d/README.md#institution-configuration-and-one-command-startup",
-        "excerpt": "cd ../nextconfig/harran.edu.tr/NextSupport\n./run.sh up -d --build"
-      },
-      {
-        "title": "NextSupport — After preparation, the equivalent Docker command is:",
-        "url": "https://github.com/human-centered-computing/nextsupport/blob/733b1660d773fb8a5835ad20004a58245db7433d/README.md#after-preparation-the-equivalent-docker-command-is",
-        "excerpt": "docker compose --env-file .runtime/deployment.env -f docker-compose.yml up -d --build\n```\n\nSource is fetched from the independent HCC repositories at revisions pinned by private NextConfig. Run the institution launcher rather than supplying demo passwords. TLS keys and credentials are runtime-only; human records stay in private databases. See `README.tr.md` for Turkish commands."
-      },
-      {
-        "title": "NextSupport — Complete source-to-institution deployment",
-        "url": "https://github.com/human-centered-computing/nextsupport/blob/733b1660d773fb8a5835ad20004a58245db7433d/README.md#complete-source-to-institution-deployment",
-        "excerpt": "Clone the HCC `nextconfig` repository beside this product, then use its institution launcher. It fetches pinned product sources from HCC and builds images without any dependency on the previous NETXLIFE directory.\n\n```bash\ncd ../nextconfig/harran.edu.tr/NextSupport\n./run.sh up -d --build\n```\n\nThe canonical local URLs are `https://nextlife.harran.edu.tr` and `https://nextid.harran.edu.tr`. Initial local hostname and certificate installation requires the operating-system administrator step documented in NextConfig. Existing databases are preserved; changing a realm image does not overwrite an existing realm automatically."
-      },
-      {
-        "title": "NextSupport — Optional NextNotify source integration",
-        "url": "https://github.com/human-centered-computing/nextsupport/blob/733b1660d773fb8a5835ad20004a58245db7433d/docs/NEXTNOTIFY.md#optional-nextnotify-source-integration",
-        "excerpt": "This bridge keeps support records authoritative in NextSupport. It is off unless `NEXTNOTIFY_ENABLED=true`. Status/priority updates, assignments and public comments enqueue a generic event in the same PostgreSQL transaction as the source change. Internal notes never notify requesters. The existing outbox schema is reused. `notify_worker.py` consumes only `NEXTNOTIFY_EVENT`, uses client credentials, retains failed events and safely replays accepted events after a transaction rollback.\n\nSet in institution NextConfig: `NEXTSUPPORT_TENANT_ID`, `NEXTNOTIFY_SUPPORT_RECEIPT_KEY` (>=32 random characters, shared only with NextNotify), `NEXTNOTIFY_TOKEN_URL`, `NEXTNOTIFY_CLIENT_ID=nextsupport-notify-producer`, `NEXTNOTIFY_CLIENT_SECRET`, `NEXTNOTIFY_API_URL`. Run `python service/notify_worker.py` as a separate process/container using the existing NextSupport image. The token issuer must map audience `nextnotify`, realm role `nextnotify.produce`, client `azp` and the configured signed `tenant_id`. This existing support deployment remains single-institution; no new multitenant support store is claimed.\n\nGET `/api/nextsupport/tickets/{ticketNo}?notification={id}` first performs the existing ticket authorization/load. Only after success, and with a configured key and matching tenant, it returns an optional `notificationReceipt` bound to subject, institution, source, exact ticket, notificatio"
+        "title": "NextSupport — Online support",
+        "url": "https://github.com/human-centered-computing/nextsupport/blob/cdaf3e6b21d8352c796cca881f68e76918c00be2/README.md#online-support",
+        "excerpt": "NextSupport uses Java 25 LTS / Spring Boot 4.2 and Angular 22 / NextDesign. Open /nextsupport?help=new; footer links preselect the module. The existing NextAI support-ai agent answers only from authorized approved guides with sources. Missing evidence is stated; guides remain readable during model outages. There is no active ticket store, Python service or automatic ticket creation."
       }
     ],
     "permission": "nextsupport.view"

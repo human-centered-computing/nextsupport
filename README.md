@@ -30,4 +30,4 @@ Configure `NEXTSUPPORT_ISSUER_URI`, `NEXTSUPPORT_JWKS_URI`, `NEXTSUPPORT_INSTITU
 
 The owner authorized retirement of the previous ticket system and its records. Python API/worker code and PostgreSQL deployment dependencies have been removed. Old ticket, category, service and queue endpoints return **410 Gone** after authorization and direct users to online support. No ticket migration or ticket store is part of the Java service. Existing offline backups remain outside the active deployment.
 
-[Harran configuration](https://github.com/human-centered-computing/nextconfig/tree/main/harran.edu.tr/NextSupport) · [Verification and transition history](docs/JAVA-ONLINE-SUPPORT-PILOT.md)
+[Harran configuration](https://github.com/human-centered-computing/nextconfig/tree/main/harran.edu.tr/NextSupport) · [Java-only operation](docs/JAVA-ONLY.md) · [Transition history](docs/JAVA-ONLINE-SUPPORT-PILOT.md)

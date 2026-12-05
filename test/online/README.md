@@ -1,27 +1,22 @@
-# Isolated online support acceptance
+# Isolated Java-only acceptance
 
-Use only synthetic identities. This stack uses separate ports, a separate NextID realm/database, a separate NextAI registry with **only** the existing approved local Qwen route and a synthetic test-only `support-ai` fixture, and no support database. It does not change the running institution services. The fixture is never applied to the live NextAI registry; the institution uses its existing `support-ai` profile. The legacy API proxy points to the existing Python service for read-only continuity checks; never create a ticket from the acceptance suite.
-
-Prerequisites: Docker; existing local images `nextid:harran-local`, `hcc/nextai:harran-local`; approved Qwen3 8B at localhost:8210. Build the two candidate images from the existing NextSupport and NextDesign worktrees:
+Requires Docker, Node 26 and the existing local NextID/NextAI images and Qwen endpoint on localhost:8210. Uses a disposable synthetic NextID realm and a test-only support-ai fixture. No live institution profile, database or record is changed. No Python is needed.
 
 ```sh
-docker build -f Dockerfile.java -t hcc/nextsupport:java25-pilot .
-# In the companion NextDesign worktree:
-docker build -t hcc/nextsupport-ui:pilot .
+# Existing NextSupport checkout:
+docker build -t hcc/nextsupport:java-only-candidate .
+# Companion NextDesign checkout:
+docker build -t hcc/nextsupport-ui:java-only-candidate .
 # Back in NextSupport:
-python3 test/online/prepare.py
+node test/online/prepare.mjs
 docker compose -f test/online/compose.yaml up -d
-# Wait for identity import to finish before tests.
-python3 test/online/check.py
+# Wait for the synthetic realm import to finish.
+node test/online/check.mjs
 NODE_PATH=/path/to/temporary/node_modules node test/online/browser.cjs
 docker compose -f test/online/compose.yaml stop nextai
-python3 test/online/check.py --outage
+node test/online/check.mjs --outage
 OUTAGE=true NODE_PATH=/path/to/temporary/node_modules node test/online/browser.cjs
-docker compose -f test/online/compose.yaml start nextai
-# Rollback rehearsal: remove only this isolated stack.
 docker compose -f test/online/compose.yaml down
 ```
 
-The browser script uses local Chrome via Playwright. Install Playwright outside the product dependencies. Synthetic credentials are intentionally public fixtures and must never be used in a real realm. `.runtime` is ignored. All ports bind loopback. No institution credentials, raw user conversations, or database exports belong in this directory.
-
-The test-only workspace fixture mirrors the agent API contract. It is not a production profile migration. Real Harran agent/OTP/footer acceptance is recorded in NextConfig's `NextSupport/deployment/ONLINE-SUPPORT.md`. The homepage leaves module selection open; module/footer links preselect their supplied context.
+Install Playwright outside product dependencies for the optional Chrome checks. Fixture credentials are public synthetic test data and must never be used in a real realm. `.runtime` is ignored. The suite verifies Java health/summary, 410 for retired ticket reads/writes, NextID boundaries, pinned answers, insufficient evidence and guide access during inference failure. The live acceptance suite in NextConfig also checks Harran OTP/SSO and actual footer clicks.
