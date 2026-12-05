@@ -2,46 +2,32 @@
 
 [English](README.md) · [Deutsch](README.de.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md)
 
-> Product source and Docker packaging now live in this repository. Harran deployment configuration is loaded from NextConfig; Framework owns the specification. Local domain validation is recorded in the deployment runbook.
->
-> [Source specification](https://github.com/human-centered-computing/nextlife-framework/blob/main/NextSupport/README.md)
+## Online support
 
-- **Independent product repository:** [NextSupport](https://github.com/human-centered-computing/nextsupport)
+NextSupport is the existing NextLife support module, implemented with **Java 25 LTS / Spring Boot 4.2** and **Angular 22 / NextDesign**. It uses shared NextID authentication and the existing NextAI `support-ai` agent. The service has no ticket database, Python runtime or notification worker.
 
-Product source and Docker packaging now live in this repository. Harran deployment configuration is loaded from NextConfig; Framework owns the specification. Local domain validation is recorded in the deployment runbook.
+Open `/nextsupport?help=new`. Shared footer links pass `module=<id>` so the current module is selected automatically. The catalogue covers all 49 current modules and is filtered by the user's institution and module permissions. Answers use approved, versioned guides and cite their sources. Missing evidence is stated explicitly. Guides remain readable when generation is unavailable.
 
-Independent support-ticket service and module interface migrated from the user-owned NextLife working copy. `service/` contains the Python API; `compose.yaml` supplies its own PostgreSQL, API and UI. Authentication stays enabled and uses shared NextID. NextLog and the portal are not startup dependencies.
+Requests to `support-ai` impose a CONFIDENTIAL minimum so the local Qwen route cannot silently fall back to an external provider. Conversations do not create tickets and are not stored for reporting or training.
 
-Institution-specific runtime files and secrets are supplied by NextConfig under `harran.edu.tr/NextSupport`. Local PKCE/SSO/API checks passed on 30 November 2026. Source provenance is recorded in `../migration-provenance.json`. This is a local preparation, not a production release.
+## Build and run
 
-## Online support — current implementation
-
-The existing NextSupport now provides a Java 25 LTS / Spring Boot 4.2 online API with the Angular 22 interface supplied by NextDesign. `/nextsupport?help=new` opens AI support; module/footer entry points pass `module=<id>` automatically. All 49 current modules are scoped by NextID institution and module permissions. Existing versioned guide snapshots cover 27 modules; the other modules explicitly report insufficient evidence without inference.
-
-Generation uses the existing NextAI `support-ai` agent with a per-request CONFIDENTIAL minimum. Sources are pinned and cited; approved excerpts remain readable when the model is unavailable. No automatic ticket creation or raw-chat reporting/training store is added. The Python API, notification worker, PostgreSQL and historical records remain in place.
-
-See [implementation and acceptance](docs/JAVA-ONLINE-SUPPORT-PILOT.md) and [Harran integration evidence](https://github.com/human-centered-computing/nextconfig/blob/main/harran.edu.tr/NextSupport/deployment/ONLINE-SUPPORT.md). The legacy build instructions below remain for continuity.
-
-## Build and Docker run
-
-```bash
+```sh
+# Java 25
+mvn -B -f java-support/pom.xml verify
 docker build -t hcc/nextsupport:local .
-# Institution configuration and one-command startup:
-cd ../nextconfig/harran.edu.tr/NextSupport
-./run.sh up -d --build
-# After preparation, the equivalent Docker command is:
-docker compose --env-file .runtime/deployment.env -f docker-compose.yml up -d --build
 ```
 
-Source is fetched from the independent HCC repositories at revisions pinned by private NextConfig. Run the institution launcher rather than supplying demo passwords. TLS keys and credentials are runtime-only; human records stay in private databases. See `README.tr.md` for Turkish commands.
+Configure `NEXTSUPPORT_ISSUER_URI`, `NEXTSUPPORT_JWKS_URI`, `NEXTSUPPORT_INSTITUTION_ID`, `NEXTSUPPORT_AUDIENCE` (default `nextsupport-api`) and `NEXTSUPPORT_NEXTAI_URL`. The API listens on port 8197. Institution settings and private credentials belong in NextConfig.
 
-## Complete source-to-institution deployment
+- `GET /api/nextsupport/health`: Java service health, independent of inference.
+- `GET /api/nextsupport/dashboard`: authorized module/guide counts; no ticket metrics.
+- `GET /api/nextsupport/online/modules`: authorized modules.
+- `GET /api/nextsupport/online/{module}/guides`: approved guide excerpts.
+- `POST /api/nextsupport/online/{module}/answer`: evidence-grounded support.
 
-Clone the HCC `nextconfig` repository beside this product, then use its institution launcher. It fetches pinned product sources from HCC and builds images without any dependency on the previous NETXLIFE directory.
+## Retired ticket system
 
-```bash
-cd ../nextconfig/harran.edu.tr/NextSupport
-./run.sh up -d --build
-```
+The owner authorized retirement of the previous ticket system and its records. Python API/worker code and PostgreSQL deployment dependencies have been removed. Old ticket, category, service and queue endpoints return **410 Gone** after authorization and direct users to online support. No ticket migration or ticket store is part of the Java service. Existing offline backups remain outside the active deployment.
 
-The canonical local URLs are `https://nextlife.harran.edu.tr` and `https://nextid.harran.edu.tr`. Initial local hostname and certificate installation requires the operating-system administrator step documented in NextConfig. Existing databases are preserved; changing a realm image does not overwrite an existing realm automatically.
+[Harran configuration](https://github.com/human-centered-computing/nextconfig/tree/main/harran.edu.tr/NextSupport) · [Verification and transition history](docs/JAVA-ONLINE-SUPPORT-PILOT.md)
