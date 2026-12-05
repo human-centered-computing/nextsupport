@@ -43,9 +43,9 @@ class SupportApiTest {
         assertEquals(0,modelCalls.get());
     }
     @Test void unsupportedModuleDoesNotCallModel() {
-        var jwt=token(institution,"nextsupport.view","nextvote.view");
+        var jwt=token(institution,"nextsupport.view","nextunknown.view");
         var e=assertThrows(ResponseStatusException.class,() ->
-            api.answer(jwt,"nextvote",new SupportApi.Question("question")));
+            api.answer(jwt,"nextunknown",new SupportApi.Question("question")));
         assertEquals(HttpStatus.NOT_FOUND,e.getStatusCode());
         assertEquals(0,modelCalls.get());
     }
@@ -56,4 +56,56 @@ class SupportApiTest {
             service.answer(jwt,"nextnotify",new SupportApi.Question("question"))).getStatusCode());
         assertEquals(HttpStatus.OK,service.guides(jwt,"nextnotify").getStatusCode());
     }
+    @Test void allCatalogModulesRemainScopedAndMissingGuidesNeverCallModel() {
+        var catalog = new SupportCatalog();
+        assertEquals(49, catalog.modules().size());
+        var calls = new AtomicInteger();
+        var service = new SupportApi(institution, (token, question, docs) -> {
+            calls.incrementAndGet();
+            assertFalse(docs.isEmpty());
+            return "Grounded draft";
+        });
+        for (var module : catalog.modules()) {
+            var jwt = token(institution, "nextsupport.view", module.permission());
+            assertTrue(service.modules(jwt).getBody().stream().anyMatch(m -> m.id().equals(module.id())));
+            service.guides(jwt,module.id());
+            int before = calls.get();
+            var answer = service.answer(jwt,module.id(),new SupportApi.Question("How do I use "+module.name()+"?"));
+            if (module.guides().isEmpty()) {
+                assertTrue(answer.getBody().sources().isEmpty());
+                assertEquals(before,calls.get());
+                assertTrue(answer.getBody().answer().contains("Kaynak yetersiz"));
+            } else assertEquals(before+1,calls.get());
+            if (!module.id().equals("nextsupport"))
+                assertThrows(ResponseStatusException.class, () -> service.guides(token(institution,"nextsupport.view"),module.id()));
+        }
+    }
+
+    @Test void agentContractKeepsConfidentialSourcesAndGuideAccessOnOutage() throws Exception {
+        var status = new AtomicInteger(200);
+        var calls = new AtomicInteger();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/api/nextai/agents/support-ai/generate", exchange -> {
+            calls.incrementAndGet();
+            var body = new String(exchange.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(body.contains("CONFIDENTIAL"));
+            assertTrue(body.contains("bdfc2c495ef11d62a833d79d09013308949bd9bb"));
+            assertFalse(body.contains("nextid/blob"));
+            byte[] response = "{\"text\":\"Synthetic agent answer\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type","application/json");
+            exchange.sendResponseHeaders(status.get(),response.length);
+            exchange.getResponseBody().write(response);exchange.close();
+        });
+        server.start();
+        try {
+            var service = new SupportApi(institution,"http://127.0.0.1:"+server.getAddress().getPort());
+            var jwt = token(institution,"nextsupport.view","nextnotify.view");
+            assertEquals("Synthetic agent answer",service.answer(jwt,"nextnotify",new SupportApi.Question("What is NextNotify?")).getBody().answer());
+            status.set(503);
+            assertEquals(HttpStatus.SERVICE_UNAVAILABLE,assertThrows(ResponseStatusException.class,()->service.answer(jwt,"nextnotify",new SupportApi.Question("What is NextNotify?"))).getStatusCode());
+            assertEquals(2,service.guides(jwt,"nextnotify").getBody().size());
+            assertEquals(2,calls.get());
+        } finally {server.stop(0);}
+    }
+
 }
