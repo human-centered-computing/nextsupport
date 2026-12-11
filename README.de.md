@@ -1,6 +1,7 @@
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md) · [Kurmancî](README.ku.md) · [Español](README.es.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
 # NextSupport
 
-[English](README.md) · [Deutsch](README.de.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md)
 
 NextSupport ist das bestehende NextLife-Supportmodul mit Java 25 LTS / Spring Boot 4.2 und Angular 22 / NextDesign. Python-Dienst, Ticketdatenbank und Benachrichtigungsworker wurden entfernt.
 
