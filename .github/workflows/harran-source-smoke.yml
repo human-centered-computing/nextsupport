@@ -1,0 +1,66 @@
+name: NextSupport isolated Harran-source candidate
+on:
+  push:
+    branches: [test/harran-5f524e07]
+    paths: [.github/workflows/harran-source-smoke.yml, .github/smoke/nextsupport-local.py]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/test/harran-5f524e07' && github.repository == 'human-centered-computing/nextsupport'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SOURCE: 5f524e0791e53afe4f771e1043d8b179e4b0e406
+      IMAGE: nextsupport-harran-source:5f524e07
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5f524e0791e53afe4f771e1043d8b179e4b0e406
+          path: pinned-source
+          persist-credentials: false
+      - name: Build exact source and run repository tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C pinned-source rev-parse HEAD)" = "$SOURCE"
+          docker build --label "org.opencontainers.image.revision=$SOURCE" -t "$IMAGE" pinned-source
+          test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE")" = "$SOURCE"
+      - name: Loopback signed identity and independent service smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -pkeyopt rsa_keygen_pubexp:65537 -out "$tmp/fixture.pem" >/dev/null 2>&1
+          python3 .github/smoke/nextsupport-local.py serve "$tmp/fixture.pem" &
+          server=$!
+          cleanup() { docker rm -f nextsupport-ci-smoke >/dev/null 2>&1 || true; kill "$server" 2>/dev/null || true; rm -rf -- "$tmp"; }
+          trap cleanup EXIT
+          docker run -d --network host --name nextsupport-ci-smoke \
+            -e NEXTSUPPORT_JAVA_PORT=18197 \
+            -e NEXTSUPPORT_ISSUER_URI=http://127.0.0.1:18199/realms/synthetic \
+            -e NEXTSUPPORT_JWKS_URI=http://127.0.0.1:18199/jwks \
+            -e NEXTSUPPORT_INSTITUTION_ID=11111111-1111-4111-8111-111111111111 \
+            -e NEXTSUPPORT_AUDIENCE=nextsupport-api \
+            -e NEXTSUPPORT_NEXTAI_URL= \
+            "$IMAGE" >/dev/null
+          python3 .github/smoke/nextsupport-local.py test "$tmp/fixture.pem"
+      - name: Assemble test-only artifact and exact corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          docker save "$IMAGE" | gzip -1 > evidence/nextsupport-amd64.tar.gz
+          git -C pinned-source archive --format=tar.gz --prefix=nextsupport-5f524e07/ "$SOURCE" > evidence/corresponding-source.tar.gz
+          docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE" > evidence/image-provenance.txt
+          (cd evidence && sha256sum *.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextsupport-amd64-5f524e07-test-only
+          path: evidence/
+          retention-days: 1
+          if-no-files-found: error
