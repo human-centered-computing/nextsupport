@@ -1,0 +1,7 @@
+# NextSupport Harran-source release candidate (test-only)
+
+- Exact corresponding source, including Docker build recipe and repository notices: [5f524e0791e53afe4f771e1043d8b179e4b0e406](https://github.com/human-centered-computing/nextsupport/tree/5f524e0791e53afe4f771e1043d8b179e4b0e406).
+- [Source archive](https://github.com/human-centered-computing/nextsupport/archive/5f524e0791e53afe4f771e1043d8b179e4b0e406.tar.gz) and [AGPLv3 license](https://github.com/human-centered-computing/nextsupport/blob/5f524e0791e53afe4f771e1043d8b179e4b0e406/LICENSE). Third-party licenses remain those in the pinned Docker bases and Java libraries. The original tested Docker image is not rebuilt or modified by publication.
+- [Signed loopback HTTP acceptance, checksums and one-day source/image artifacts](https://github.com/human-centered-computing/nextsupport/actions/runs/48922337904); see the separate branch-only publication workflow summary for the private GHCR candidate digest.
+
+No ticket database, PostgreSQL migration, Python worker, legacy ticket restore, or tenant data is part of this service or image. Approved support guide excerpts are source-pinned. Health and guides run when NextAI is not configured; the answer endpoint returns HTTP 503 when approved inference is unavailable. Actual Harran NextID audiences, institution identifier, roles, reverse proxy and approved NextAI route remain configuration and integration work. Do not target a production deployment from this test branch.
