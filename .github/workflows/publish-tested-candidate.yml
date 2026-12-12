@@ -1,0 +1,99 @@
+name: Publish tested NextSupport candidate (no deployment)
+on:
+  push:
+    branches: [test/harran-5f524e07]
+    paths: [.github/workflows/publish-tested-candidate.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/test/harran-5f524e07' && github.repository == 'human-centered-computing/nextsupport'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      SOURCE: 5f524e0791e53afe4f771e1043d8b179e4b0e406
+      IMAGE: ghcr.io/human-centered-computing/nextsupport
+      VERIFIED_TAG: nextsupport-harran-source:5f524e07
+      TEST_RUN: "48922337904"
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nextsupport-amd64-5f524e07-test-only
+          github-token: ${{ github.token }}
+          repository: human-centered-computing/nextsupport
+          run-id: 48922337904
+          path: verified
+      - name: Verify exact tested image and AGPL corresponding source
+        run: |
+          set -euo pipefail
+          (cd verified && sha256sum -c SHA256SUMS)
+          tar -xOf verified/corresponding-source.tar.gz nextsupport-5f524e07/LICENSE > /tmp/nextsupport-license
+          grep -Fq 'GNU AFFERO GENERAL PUBLIC LICENSE' /tmp/nextsupport-license
+          grep -Fq 'Version 3, 19 November 2007' /tmp/nextsupport-license
+          docker load < verified/nextsupport-amd64.tar.gz
+          docker image inspect "$VERIFIED_TAG" --format '{{.Id}} {{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' | cmp - verified/image-provenance.txt
+          test "$(docker image inspect "$VERIFIED_TAG" --format '{{.Os}}/{{.Architecture}}')" = linux/amd64
+          test "$(docker image inspect "$VERIFIED_TAG" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SOURCE"
+          test "$(docker image inspect "$VERIFIED_TAG" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')" = https://github.com/human-centered-computing/nextsupport
+      - name: Gate private visibility; push only the unique tested tag; compare authenticated digest
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          anon_url='https://ghcr.io/token?service=ghcr.io&scope=repository:human-centered-computing/nextsupport:pull'
+          pkg_url='https://api.github.com/orgs/human-centered-computing/packages/container/nextsupport'
+          anon_check() {
+            status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$anon_url")
+            case "$status" in
+              401|403) echo "Anonymous pull scope denied: HTTP $status";;
+              *) echo "Unexpected anonymous registry status: HTTP $status; no release authorized" >&2; return 1;;
+            esac
+          }
+          metadata() {
+            curl --silent --show-error --max-time 15 --output "$tmp/package.json" --write-out '%{http_code}' \
+              -H "Authorization: Bearer $GHCR_TOKEN" -H 'Accept: application/vnd.github+json' "$pkg_url"
+          }
+          anon_check
+          case "$(metadata)" in
+            200) jq -e '.visibility == "private"' "$tmp/package.json" >/dev/null || { echo 'Canonical package is not private; refusing push.' >&2; exit 1; };;
+            404) echo 'No readable existing package; anonymous access denied. First publication defaults to private.';;
+            *) echo 'Authenticated package visibility cannot be checked; refusing push.' >&2; exit 1;;
+          esac
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="$IMAGE:candidate-${SOURCE:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if docker buildx imagetools inspect "$tag" >/dev/null 2>&1; then
+            echo 'Candidate tag already exists; refusing overwrite.' >&2
+            exit 1
+          fi
+          docker image inspect "$VERIFIED_TAG" | jq -S '.[0] | {Id,Architecture,Os,Variant,Created,Author,Config,RootFS}' > "$tmp/tested.json"
+          docker tag "$VERIFIED_TAG" "$tag"
+          docker image push --platform linux/amd64 "$tag" | tee "$tmp/push.log"
+          digest=$(sed -n 's/.*digest: \(sha256:[a-f0-9]\{64\}\).*/\1/p' "$tmp/push.log" | sort -u)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'Registry manifest digest missing.' >&2; exit 1; }
+          pinned="$IMAGE@$digest"
+          docker image rm "$VERIFIED_TAG" "$tag"
+          docker pull --platform linux/amd64 "$pinned"
+          docker image inspect "$pinned" | jq -S '.[0] | {Id,Architecture,Os,Variant,Created,Author,Config,RootFS}' > "$tmp/published.json"
+          cmp "$tmp/tested.json" "$tmp/published.json"
+          docker buildx imagetools inspect --raw "$pinned" > "$tmp/manifest.json"
+          jq -e --arg config "$(jq -r '.Id' "$tmp/tested.json")" \
+            '.config.digest == $config and (.layers | length > 0)' "$tmp/manifest.json" >/dev/null
+          anon_check
+          for attempt in {1..10}; do
+            if [[ "$(metadata)" == 200 ]]; then
+              jq -e '.visibility == "private"' "$tmp/package.json" >/dev/null || exit 1
+              printf 'Verified private exact candidate: %s\nTag: %s\nConfig and ordered layer IDs match the tested archive.\nCorresponding source and notices: https://github.com/human-centered-computing/nextsupport/tree/%s\nLicense: https://github.com/human-centered-computing/nextsupport/blob/%s/LICENSE\nSigned synthetic runtime and source archive: https://github.com/human-centered-computing/nextsupport/actions/runs/%s\n' \
+                "$pinned" "$tag" "$SOURCE" "$SOURCE" "$TEST_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo 'Publication metadata could not be reverified after push; do not use this candidate.' >&2
+          exit 1
