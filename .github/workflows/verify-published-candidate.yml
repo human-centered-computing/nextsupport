@@ -1,0 +1,60 @@
+name: Verify published NextSupport bytes and private access
+on:
+  push:
+    branches: [test/harran-5f524e07]
+    paths: [.github/workflows/verify-published-candidate.yml]
+permissions:
+  actions: read
+  packages: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/test/harran-5f524e07' && github.repository == 'human-centered-computing/nextsupport'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      IMAGE: ghcr.io/human-centered-computing/nextsupport@sha256:11b9c6ca587ee679048b20bd9eb9f120dfcfb1b65140bc04d4c35467778f6f47
+      SOURCE: 5f524e0791e53afe4f771e1043d8b179e4b0e406
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nextsupport-amd64-5f524e07-test-only
+          github-token: ${{ github.token }}
+          repository: human-centered-computing/nextsupport
+          run-id: 48922337904
+          path: verified
+      - name: Verify private registry and exact config blob and ordered layer diff IDs
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          (cd verified && sha256sum -c SHA256SUMS)
+          archive=verified/nextsupport-amd64.tar.gz
+          config_path=$(tar -xOf "$archive" manifest.json | jq -er 'if length == 1 then .[0].Config else error("unexpected image count") end')
+          [[ "$config_path" =~ ^(blobs/sha256/)?[a-f0-9]{64}(\.json)?$ ]] || exit 1
+          tar -xOf "$archive" "$config_path" > "$d/tested-config.json"
+          expected="sha256:$(sha256sum "$d/tested-config.json" | awk '{print $1}')"
+          jq -e --arg source "$SOURCE" '.architecture=="amd64" and .os=="linux" and .config.Labels["org.opencontainers.image.revision"]==$source and .config.Labels["org.opencontainers.image.source"]=="https://github.com/human-centered-computing/nextsupport"' "$d/tested-config.json" >/dev/null
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools inspect --raw "$IMAGE" > "$d/manifest.json"
+          jq -e --arg config "$expected" --argjson layers "$(jq '.rootfs.diff_ids|length' "$d/tested-config.json")" \
+            '.config.digest==$config and (.layers|length)==$layers' "$d/manifest.json" >/dev/null
+          docker pull --platform linux/amd64 "$IMAGE"
+          docker image inspect "$IMAGE" > "$d/pulled.json"
+          test "$(jq -r '.[0].Id' "$d/pulled.json")" = "$expected"
+          jq -ec '.rootfs.diff_ids' "$d/tested-config.json" > "$d/tested-layers.json"
+          jq -ec '.[0].RootFS.Layers' "$d/pulled.json" > "$d/pulled-layers.json"
+          cmp "$d/tested-layers.json" "$d/pulled-layers.json"
+          status=$(curl --silent --show-error --max-time 15 --output "$d/package.json" --write-out '%{http_code}' \
+            -H "Authorization: Bearer $GHCR_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/orgs/human-centered-computing/packages/container/nextsupport)
+          test "$status" = 200
+          jq -e '.visibility == "private"' "$d/package.json" >/dev/null
+          status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' \
+            'https://ghcr.io/token?service=ghcr.io&scope=repository:human-centered-computing/nextsupport:pull')
+          case "$status" in
+            401|403) printf 'Anonymous pull scope denied: HTTP %s\n' "$status";;
+            *) echo "Anonymous access is not proven denied: HTTP $status" >&2; exit 1;;
+          esac
+          printf 'Exact private candidate verified: %s\nConfig blob: %s; %s ordered layer IDs match the tested archive.\nCorresponding source and notices: https://github.com/human-centered-computing/nextsupport/tree/%s\nThe workflow performed no publication or deployment.\n' \
+            "$IMAGE" "$expected" "$(jq 'length' "$d/tested-layers.json")" "$SOURCE" | tee -a "$GITHUB_STEP_SUMMARY"
