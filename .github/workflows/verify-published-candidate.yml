@@ -40,16 +40,19 @@ jobs:
           docker buildx imagetools inspect --raw "$IMAGE" > "$d/manifest.json"
           jq -e --arg config "$expected" --argjson layers "$(jq '.rootfs.diff_ids|length' "$d/tested-config.json")" \
             '.config.digest==$config and (.layers|length)==$layers' "$d/manifest.json" >/dev/null
+          echo "Registry manifest references exact tested config $expected and the exact layer count."
           docker pull --platform linux/amd64 "$IMAGE"
           docker image inspect "$IMAGE" > "$d/pulled.json"
-          test "$(jq -r '.[0].Id' "$d/pulled.json")" = "$expected"
+          jq -e --arg image "$IMAGE" '.[0] | .Architecture=="amd64" and .Os=="linux" and (.RepoDigests | index($image) != null)' "$d/pulled.json" >/dev/null
           jq -ec '.rootfs.diff_ids' "$d/tested-config.json" > "$d/tested-layers.json"
           jq -ec '.[0].RootFS.Layers' "$d/pulled.json" > "$d/pulled-layers.json"
           cmp "$d/tested-layers.json" "$d/pulled-layers.json"
+          echo 'Authenticated image pull matches all ordered tested layer IDs.'
           status=$(curl --silent --show-error --max-time 15 --output "$d/package.json" --write-out '%{http_code}' \
             -H "Authorization: Bearer $GHCR_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/orgs/human-centered-computing/packages/container/nextsupport)
-          test "$status" = 200
-          jq -e '.visibility == "private"' "$d/package.json" >/dev/null
+          if [[ "$status" != 200 ]]; then echo "Authenticated visibility metadata: HTTP $status" >&2; exit 1; fi
+          jq -e '.visibility == "private"' "$d/package.json" >/dev/null || { echo 'Canonical metadata is not private.' >&2; exit 1; }
+          echo 'Canonical metadata confirms private visibility.'
           status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' \
             'https://ghcr.io/token?service=ghcr.io&scope=repository:human-centered-computing/nextsupport:pull')
           case "$status" in
